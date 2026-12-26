@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+*.tar.gz
+*.sha256
+.DS_Store

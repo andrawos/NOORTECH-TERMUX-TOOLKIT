@@ -1,0 +1,28 @@
+name: NOORTECH Quality & Security Gate
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Verify SHA-256 Manifest
+        run: sha256sum -c SHA256SUMS.txt
+      - name: Run Ruff Static Analysis
+        run: pip install ruff && ruff check --no-cache ntx tests ntxctl.py
+      - name: Run Unit & Security Regression Tests
+        run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
+      - name: Live CLI Smoke Test
+        run: PYTHONDONTWRITEBYTECODE=1 python3 ntxctl.py project-audit . --required README.md --required ntxctl.py --required ntx/core.py
