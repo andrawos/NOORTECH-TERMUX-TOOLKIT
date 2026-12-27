@@ -1,54 +1,122 @@
-#!/usr/bin/env python3
 """NOORTECH Termux Toolkit CLI; read-only by contract."""
 import argparse
 import json
 import sys
-from ntx.core import doctor, storage_audit, project_audit, git_audit, backup_audit, evidence
+
+from ntx.core import (
+    backup_audit,
+    doctor,
+    evidence,
+    git_audit,
+    project_audit,
+    storage_audit,
+)
+
+
+def _collect_statuses(data):
+    """Collect status fields recursively and direct probes values."""
+    statuses = []
+    invalid = False
+    found = False
+    pending = [data]
+
+    while pending:
+        current = pending.pop()
+
+        if isinstance(current, dict):
+            for key, value in current.items():
+                if key == "probe":
+                    # Singular probe is diagnostic detail, not an exit status.
+                    continue
+
+                if key == "status":
+                    found = True
+                    if not isinstance(value, str):
+                        invalid = True
+                    else:
+                        statuses.append(value)
+
+                elif key == "probes":
+                    if not isinstance(value, dict):
+                        invalid = True
+                    else:
+                        for probe_status in value.values():
+                            found = True
+                            if not isinstance(probe_status, str):
+                                invalid = True
+                            else:
+                                statuses.append(probe_status)
+
+                if isinstance(value, (dict, list, tuple)):
+                    pending.append(value)
+
+        elif isinstance(current, (list, tuple)):
+            pending.extend(current)
+
+    allowed = {"PASS", "FAIL", "UNKNOWN", "WARN"}
+
+    if not found or invalid or any(status not in allowed for status in statuses):
+        return None
+
+    return statuses
 
 
 def emit(data):
     print(json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True))
-    if isinstance(data, dict):
-        statuses = set()
-        if isinstance(data.get("status"), str):
-            statuses.add(data["status"])
-        for key in ("required", "files", "paths", "tree", "findings"):
-            items = data.get(key)
-            if isinstance(items, (list, tuple)):
-                for item in items:
-                    if isinstance(item, dict) and isinstance(item.get("status"), str):
-                        statuses.add(item["status"])
-        probes = data.get("probes", {})
-        if isinstance(probes, dict):
-            statuses.update(v for v in probes.values() if isinstance(v, str))
-        if not statuses or not statuses.issubset({"PASS", "FAIL", "UNKNOWN", "WARN"}):
-            return 2
-        if "FAIL" in statuses:
-            return 1
-        if "UNKNOWN" in statuses:
-            return 2
-        if "WARN" in statuses:
-            return 1
-        return 0
-    return 2
+
+    if not isinstance(data, dict):
+        return 2
+
+    statuses = _collect_statuses(data)
+
+    if statuses is None:
+        return 2
+
+    # Preserve the project's established FAIL-first exit-code contract.
+    if "FAIL" in statuses:
+        return 1
+    if "UNKNOWN" in statuses:
+        return 2
+    if "WARN" in statuses:
+        return 1
+
+    return 0
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="ntxctl", description="Read-only Termux diagnostics and QA evidence")
+    parser = argparse.ArgumentParser(
+        prog="ntxctl",
+        description="Read-only Termux diagnostics and QA evidence",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor")
+
     p = sub.add_parser("storage-audit")
     p.add_argument("paths", nargs="+")
+
     p = sub.add_parser("project-audit")
     p.add_argument("project")
     p.add_argument("--required", action="append", default=[])
     p.add_argument("--max-depth", type=int, default=4)
+
     p = sub.add_parser("git-audit")
     p.add_argument("project")
+
     p = sub.add_parser("backup-audit")
     p.add_argument("archive")
+    p.add_argument(
+        "--root",
+        default=None,
+        help="Optional trusted directory anchor for relative archive path",
+    )
+
     p = sub.add_parser("evidence")
     p.add_argument("--file", action="append", required=True)
+    p.add_argument(
+        "--root",
+        default=None,
+        help="Optional trusted directory anchor for relative file paths",
+    )
     args = parser.parse_args()
 
     if args.command == "doctor":
@@ -62,9 +130,9 @@ def main():
     elif args.command == "git-audit":
         data = git_audit(args.project)
     elif args.command == "backup-audit":
-        data = backup_audit(args.archive)
+        data = backup_audit(args.archive, anchor=args.root)
     elif args.command == "evidence":
-        data = evidence(args.file)
+        data = evidence(args.file, anchor=args.root)
     else:
         parser.error("unsupported command")
     return emit(data)
@@ -76,6 +144,6 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         print("INTERRUPTED", file=sys.stderr)
         sys.exit(130)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - Fail-closed CLI boundary
         print(f"ERROR: {type(exc).__name__}: {exc}", file=sys.stderr)
         sys.exit(2)
