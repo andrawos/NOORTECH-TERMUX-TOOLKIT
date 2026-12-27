@@ -22,3 +22,10 @@
 
 ## 0.1.4
 - Fixed F-10..F-16 (os.walk onerror, TOCTOU O_NOFOLLOW+fstat, regular-file check, required UNKNOWN aggregation, doctor checks, fail-closed emit).
+
+## 0.1.5
+- Enhanced security hardening: added `_open_beneath` with `dir_fd` and `O_NOFOLLOW` preventing race conditions and symlink escapes during anchored audits.
+- Added archive safety limits (`max_compressed_bytes`, `max_uncompressed_bytes`, `max_members`) in `backup-audit`.
+- Added support for optional trusted directory anchors (`--root`) in `evidence` and `backup-audit`.
+- Improved recursive status collection and exit code precedence contract (`FAIL=1 > UNKNOWN=2 > WARN=1 > PASS=0`).
+- Upgraded CI to Python 3.13 and Ruff 0.15.19 with explicit check rules.

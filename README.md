@@ -1,6 +1,6 @@
 # NOORTECH TERMUX TOOLKIT
 
-**Version:** 0.1.4  
+**Version:** 0.1.5  
 **Purpose:** Read-only diagnostics and QA evidence collection for Termux on Android.  
 **Runtime:** Python 3.9+ (stdlib only); designed for Android/Termux ARM64.  
 **Network:** None.  
@@ -31,7 +31,7 @@ Commands:
 Copy the extracted directory into `$HOME`, then:
 
 ```sh
-cd "$HOME/NOORTECH-TERMUX-TOOLKIT-v0.1.0"
+cd "$HOME/NOORTECH-TERMUX-TOOLKIT-v0.1.5"
 python --version
 python -m unittest discover -s tests -v
 python ntxctl.py doctor
