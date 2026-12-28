@@ -309,7 +309,8 @@ class ToolkitTests(unittest.TestCase):
     def test_sec03_sec04_evidence_eacces_eperm_return_unknown(self):
         for err_no in (errno.EACCES, errno.EPERM):
             with patch("ntx.core._open_reg", side_effect=OSError(err_no, "denied")):
-                res = evidence(["/tmp/locked.txt"])
+                path = os.path.join(tempfile.gettempdir(), "locked.txt")
+                res = evidence([path])
                 self.assertEqual(res["files"][0]["status"], "UNKNOWN")
 
     def test_sec05_evidence_read_failure_after_open_returns_unknown(self):
@@ -325,7 +326,8 @@ class ToolkitTests(unittest.TestCase):
 
         fake_stat = os.stat_result((0o100644, 0, 0, 1, 0, 0, 10, 0, 0, 0))
         with patch("ntx.core._open_reg", return_value=(BrokenStream(), fake_stat)):
-            res = evidence(["/tmp/partial.txt"])
+            path = os.path.join(tempfile.gettempdir(), "partial.txt")
+            res = evidence([path])
             rec = res["files"][0]
             self.assertEqual(rec["status"], "UNKNOWN")
             self.assertNotIn("sha256", rec)
@@ -375,7 +377,8 @@ class ToolkitTests(unittest.TestCase):
         with patch(
             "ntx.core._open_reg", return_value=(BrokenArchiveStream(), fake_stat)
         ):
-            res = backup_audit("/tmp/locked.tar")
+            path = os.path.join(tempfile.gettempdir(), "locked.tar")
+            res = backup_audit(path)
             self.assertEqual(res["status"], "UNKNOWN")
 
     def test_f02_nested_status_is_collected(self):
