@@ -1,0 +1,44 @@
+name: NOORTECH Security & Lint Audit
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: ShellCheck & Secrets Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@v4
+        timeout-minutes: 2
+        with:
+          fetch-depth: 0
+
+      - name: Run ShellCheck on all .sh files
+        timeout-minutes: 3
+        run: |
+          mapfile -t sh_files < <(find . -type f -name "*.sh" -not -path "./.git/*")
+          if [ "${#sh_files[@]}" -eq 0 ]; then
+            echo "No .sh files found. Skipping ShellCheck."
+          else
+            shellcheck -x "${sh_files[@]}"
+          fi
+
+      - name: Run Gitleaks Secret Scan (Pinned SHA-256 Container)
+        timeout-minutes: 5
+        uses: docker://ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:b109bc5f8f76a38196a3e413704fc5b9e3c32360bce4e4b603bd6f45b3721dbb
+        with:
+          args: detect --source=. --verbose --redact
